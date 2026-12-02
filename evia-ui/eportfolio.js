@@ -186,6 +186,15 @@
   }
   function notify(message){if(typeof showEvidenceToast==="function")showEvidenceToast(message,true);else alert(message)}
   /* Resolves true once shared (or, for one file the phone won't share, once it's saved to the phone instead). */
+  /* The phone's browser in plain words, for the problem log: which browser, inside which app, which Android or iOS. */
+  function browserName(){
+    const ua=navigator.userAgent||"",m=(re)=>{const x=re.exec(ua);return x?x[1]:""};
+    const app=/WhatsApp/i.test(ua)?"WhatsApp":/FBAN|FBAV/i.test(ua)?"Facebook":/Instagram/i.test(ua)?"Instagram":/Gmail/i.test(ua)?"Gmail":/Snapchat/i.test(ua)?"Snapchat":/GSA\//i.test(ua)?"the Google app":/TikTok|musical_ly/i.test(ua)?"TikTok":/Teams/i.test(ua)?"Teams":/Outlook/i.test(ua)?"Outlook":/; ?wv\)/.test(ua)?"another app":"";
+    const br=/SamsungBrowser\/(\d+)/.test(ua)?"Samsung Internet "+m(/SamsungBrowser\/(\d+)/):/EdgA?\/(\d+)/.test(ua)?"Edge "+m(/EdgA?\/(\d+)/):/OPR\/(\d+)/.test(ua)?"Opera "+m(/OPR\/(\d+)/):/Firefox\/(\d+)|FxiOS\/(\d+)/.test(ua)?"Firefox":/CriOS\/(\d+)/.test(ua)?"Chrome "+m(/CriOS\/(\d+)/):/Chrome\/(\d+)/.test(ua)?"Chrome "+m(/Chrome\/(\d+)/):/Safari/.test(ua)?"Safari":"browser";
+    const os=/Android (\d+(\.\d+)?)/.test(ua)?"Android "+m(/Android (\d+(?:\.\d+)?)/):/OS (\d+)_/.test(ua)?"iOS "+m(/OS (\d+)_/):"";
+    let inst=false;try{inst=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true}catch(_){}
+    return (app?"inside "+app+" ("+br+")":br)+(inst?" (installed)":"")+(os?" on "+os:"");
+  }
   async function shareFiles(files,extra){
     try{await navigator.share(Object.assign({files},extra||{}));return true}
     catch(err){
@@ -193,9 +202,14 @@
       console.warn("Evia share failed",err);
       /* Some phones and browsers refuse to share files from a web app (in-app browsers, some Samsung and older
          Android browsers). Never leave the learner stuck: save the file to the phone instead, and log why. */
-      try{window.eviaErrors&&window.eviaErrors.log("Share failed: "+((err&&err.name)||"Error")+" "+((err&&err.message)||""),{where:"eportfolio share",kind:"share",
+      try{window.eviaErrors&&window.eviaErrors.log("Share failed: "+((err&&err.name)||"Error")+" "+((err&&err.message)||"")+" · "+browserName()+" · "+files.map(f=>formatBytes(f.size)).join(", "),{where:"eportfolio share",kind:"share",
         stack:files.map(f=>f.name+" ("+Math.round(f.size/1024)+" KB, "+(f.type||"no type")+")").join(", ")+" · "+navigator.userAgent})}catch(_){}
-      if(files.length===1){saveFile(files[0]);const msg="Your phone wouldn’t share from Evia, so the PDF is saved to your Downloads instead. Attach it from there.";if(typeof showEvidenceToast==="function")showEvidenceToast(msg);else alert(msg);return true}
+      if(files.length===1){saveFile(files[0]);const msg="This phone won’t share from Evia, so the PDF is saved to your Downloads. Open it from there and tap Share to send it.";
+        /* Kept on the page (a toast is gone before it can be read). */
+        const box=document.querySelector("#modal-root .eport-pdf, #modal-root .eport-main, .eport-pdf, .eport-page");
+        if(box){let n=box.querySelector(".eport-saved-note");if(!n){n=document.createElement("p");n.className="eport-saved-note";n.setAttribute("role","status");box.appendChild(n)}n.textContent=msg}
+        else if(typeof showEvidenceToast==="function")showEvidenceToast(msg);else alert(msg);
+        return true}
       notify("Your phone wouldn’t share from Evia. Use Save .zip instead.");
       return false;
     }
@@ -230,6 +244,7 @@
       .eport-files{display:grid;gap:10px;margin-bottom:13px}
       .eport-pdf{display:grid;gap:12px;margin:0!important}
       .eport-every{display:grid;gap:10px;margin:12px 0 0!important}
+      .eport-saved-note{margin:4px 0 0;padding:12px 14px;border-radius:14px;background:#ecfdf3;border:1px solid #abefc6;color:#05603a;font-size:14px;font-weight:650;line-height:1.45}
       .eport-save-instead{display:block;margin:2px auto 0;background:none;border:0;padding:8px 12px;font:inherit;font-size:14px;font-weight:700;color:#475467;text-decoration:underline;cursor:pointer}
       .eport-one{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;font-size:16px}
       .eport-more{margin:0 0 13px}
