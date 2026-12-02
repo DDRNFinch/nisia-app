@@ -1,4 +1,4 @@
-const VERSION = "2026-11-23-evia7-v313";
+const VERSION = "2026-12-02-evia7-v314";
 const CACHE_NAME = "evia7-offline-" + VERSION;
 
 const APP_SHELL = [

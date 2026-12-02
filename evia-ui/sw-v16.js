@@ -1,4 +1,4 @@
-const VERSION = "2026-11-23-evia7-v313-ui11230924";
+const VERSION = "2026-12-02-evia7-v314-ui12021047";
 const CACHE_NAME = "eviaui-offline-" + VERSION;
 
 const APP_SHELL = [

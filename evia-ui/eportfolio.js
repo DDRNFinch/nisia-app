@@ -185,13 +185,18 @@
     document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
   }
   function notify(message){if(typeof showEvidenceToast==="function")showEvidenceToast(message,true);else alert(message)}
-  /* Resolves true once shared. Never falls back to downloading: a failed share says so and leaves Save for the learner. */
+  /* Resolves true once shared (or, for one file the phone won't share, once it's saved to the phone instead). */
   async function shareFiles(files,extra){
     try{await navigator.share(Object.assign({files},extra||{}));return true}
     catch(err){
       if(err&&err.name==="AbortError")return false;
       console.warn("Evia share failed",err);
-      notify(err&&err.name==="NotAllowedError"?"Sharing isn't allowed here. Use Save instead.":"Your phone couldn't open sharing. Use Save instead.");
+      /* Some phones and browsers refuse to share files from a web app (in-app browsers, some Samsung and older
+         Android browsers). Never leave the learner stuck: save the file to the phone instead, and log why. */
+      try{window.eviaErrors&&window.eviaErrors.log("Share failed: "+((err&&err.name)||"Error")+" "+((err&&err.message)||""),{where:"eportfolio share",kind:"share",
+        stack:files.map(f=>f.name+" ("+Math.round(f.size/1024)+" KB, "+(f.type||"no type")+")").join(", ")+" · "+navigator.userAgent})}catch(_){}
+      if(files.length===1){saveFile(files[0]);const msg="Your phone wouldn’t share from Evia, so the PDF is saved to your Downloads instead. Attach it from there.";if(typeof showEvidenceToast==="function")showEvidenceToast(msg);else alert(msg);return true}
+      notify("Your phone wouldn’t share from Evia. Use Save .zip instead.");
       return false;
     }
   }
@@ -225,6 +230,7 @@
       .eport-files{display:grid;gap:10px;margin-bottom:13px}
       .eport-pdf{display:grid;gap:12px;margin:0!important}
       .eport-every{display:grid;gap:10px;margin:12px 0 0!important}
+      .eport-save-instead{display:block;margin:2px auto 0;background:none;border:0;padding:8px 12px;font:inherit;font-size:14px;font-weight:700;color:#475467;text-decoration:underline;cursor:pointer}
       .eport-one{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;font-size:16px}
       .eport-more{margin:0 0 13px}
       .eport-sheet{position:relative;display:flex;flex-direction:column;gap:6px;width:min(230px,70%);aspect-ratio:1/1.414;margin:4px auto 0;padding:16px 14px;border-radius:6px;border:1px solid #e4e7ec;background:#fff;box-shadow:0 10px 26px rgba(16,24,40,.12),0 2px 4px rgba(16,24,40,.06);text-align:left;font:inherit;color:#172033;cursor:pointer;overflow:hidden;transition:transform .2s ease,box-shadow .2s ease}
@@ -430,13 +436,15 @@
       (problems.length?'<div class="card eport-note" role="status"><p>'+problems.join("<br>")+'</p></div>':"")+
       (pdf?'<div class="card eport-pdf">'+preview+
         '<p class="eport-status"><strong>The PDF</strong> · '+(pdf.pages?pdf.pages+" page"+(pdf.pages===1?"":"s")+" · ":"")+formatBytes(pdf.file.size)+(recs.length?" · recordings aren’t in a PDF":"")+'</p>'+
-        '<button type="button" class="primary eport-one" id="eport-pdf-only">'+(shareOk?icon.share+"Share the PDF":icon.save+"Save the PDF")+'</button></div>':"")+
+        '<button type="button" class="primary eport-one" id="eport-pdf-only">'+(shareOk?icon.share+"Share the PDF":icon.save+"Save the PDF")+'</button>'+
+        (shareOk?'<button type="button" class="eport-save-instead" id="eport-pdf-save">Or save it to this phone</button>':"")+'</div>':"")+
       '<div class="card eport-every"><p class="eport-status"><strong>Everything</strong> · '+escHtml(partText)+' · '+formatBytes(everything.reduce((n,f)=>n+f.size,0))+'</p>'+
         '<div class="eport-main'+(shareAll?"":" single")+'">'+(shareAll?'<button type="button" class="secondary" id="eport-share-all">'+icon.share+'Share all</button>':"")+'<button type="button" class="secondary" id="eport-zip">'+icon.save+'Save .zip</button></div>'+
       '</div>';
     if(pdf){
       const pdfUrl=URL.createObjectURL(pdf.file);
       const pv=$("#eport-preview");if(pv)pv.onclick=()=>{const w=window.open(pdfUrl,"_blank");if(!w)saveFile(pdf.file)};
+      const ps=$("#eport-pdf-save");if(ps)ps.onclick=()=>{saveFile(pdf.file);markSent(unitName,entries)};
       $("#eport-pdf-only").onclick=async()=>{if(shareOk){if(await shareFiles([pdf.file]))markSent(unitName,entries)}else{saveFile(pdf.file);markSent(unitName,entries)}};
     }
     const sa=$("#eport-share-all");if(sa)sa.onclick=async()=>{if(await shareFiles(everything))markSent(unitName,entries)};
